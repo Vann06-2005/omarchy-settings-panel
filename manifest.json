@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.vann06-2005.settings",
+  "name": "Settings",
+  "version": "1.0.0",
+  "author": "Vann06-2005",
+  "license": "MIT",
+  "description": "Keyboard-driven panel for common system settings, with a one-key switch between tiling and Mac/Windows-style desktops",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Settings",
+    "description": "Keyboard-driven panel for common system settings",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

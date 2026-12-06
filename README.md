@@ -59,7 +59,7 @@ A gear icon appears on the bar. To open the panel with a shortcut, add this to
 `~/.config/hypr/bindings.lua`:
 
 ```lua
-o.bind("SUPER + CTRL + S", "Settings", "omarchy-shell io.github.vann06-2005.settings toggle")
+o.bind("SUPER + CTRL + G", "Settings", "omarchy-shell io.github.vann06-2005.settings toggle")
 ```
 
 ## Keys

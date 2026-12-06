@@ -74,6 +74,29 @@ get_base() {
   echo "battery=$(battery_get)"
 }
 
+# Allowed values for the settings a mode can change.
+valid_value() {
+  case $1 in
+    layout) [[ $2 =~ ^(dwindle|scrolling|floating)$ ]] ;;
+    dock) [[ $2 =~ ^(off|hidden|first-app|always)$ ]] ;;
+    titlebars | gestures | gaps) [[ $2 =~ ^(on|off)$ ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+# Check the whole mode file before changing anything.
+mode_valid() {
+  local line mk mv
+  while IFS= read -r line; do
+    [[ -z $line || $line == \#* ]] && continue
+    mk=${line%%=*} mv=${line#*=}
+    if [[ $line != *=* ]] || ! valid_value "$mk" "$mv"; then
+      echo "invalid line in $1: $line" >&2
+      return 1
+    fi
+  done <"$1"
+}
+
 mode_keys_now() {
   get_base | grep -E "^($(echo $MODE_KEYS | tr ' ' '|'))=" | grep -v '=na$' | sort
 }
@@ -99,7 +122,9 @@ set_() {
   local k=$1 v=$2
   case $k in
     animations) omarchy-toggle-animations "$v" ;;
-    gaps) [[ $v == on ]] && omarchy-hyprland-toggle window-no-gaps off || omarchy-hyprland-toggle window-no-gaps on ;;
+    gaps)
+      if [[ $v == on ]]; then omarchy-hyprland-toggle window-no-gaps off
+      else omarchy-hyprland-toggle window-no-gaps on; fi ;;
     corners) omarchy-hyprland-corners "$v" ;;
     transparency) omarchy-hyprland-window-transparency "$v" ;;
     barbg) omarchy-bar background "$v" ;;
@@ -108,7 +133,9 @@ set_() {
     dock) omarchy-dock visibility "$v" ;;
     nightlight)
       [[ $(get_base | grep ^nightlight=) == "nightlight=$v" ]] || omarchy-toggle-nightlight >/dev/null 2>&1 </dev/null ;;
-    awake) [[ $v == on ]] && omarchy-toggle-idle stay-awake || omarchy-toggle-idle allow-idle ;;
+    awake)
+      if [[ $v == on ]]; then omarchy-toggle-idle stay-awake
+      else omarchy-toggle-idle allow-idle; fi ;;
     dnd) omarchy-shell notifications setDnd "$v" >/dev/null ;;
     profile)
       local src=ac
@@ -116,15 +143,18 @@ set_() {
       omarchy-powerprofiles-set "$src" "$v" ;;
     battery) omarchy-battery-limit "$v" ;;
     mode)
-      local f mk mv now
+      local f mk mv now failed=()
       f=$(mode_file "$v")
-      [[ -n $f ]] || return 1
+      [[ -n $f ]] || { echo "unknown mode: $v" >&2; return 1; }
+      mode_valid "$f" || return 1
       now=$(get_base)
       while IFS='=' read -r mk mv; do
-        [[ " $MODE_KEYS " == *" $mk "* && $mv =~ ^[a-z-]+$ ]] || continue
+        [[ -n $mk && $mk != \#* ]] || continue
         grep -q "^$mk=na$" <<<"$now" && continue
-        grep -qx "$mk=$mv" <<<"$now" || set_ "$mk" "$mv"
-      done <"$f" ;;
+        grep -qx "$mk=$mv" <<<"$now" && continue
+        set_ "$mk" "$mv" >/dev/null 2>&1 </dev/null || failed+=("$mk")
+      done <"$f"
+      ((${#failed[@]} == 0)) || { echo "failed: ${failed[*]}" >&2; return 1; } ;;
     *) echo "unknown setting: $k" >&2; return 2 ;;
   esac
 }

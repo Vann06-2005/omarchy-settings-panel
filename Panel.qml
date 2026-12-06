@@ -103,8 +103,15 @@ Panel {
 
   Process {
     id: setProc
+    stderr: StdioCollector { id: setErr; waitForEnd: true }
     onExited: function(exitCode) {
-      if (exitCode !== 0) root.errorText = strings.t("failed").arg(strings.t(root.pendingKey))
+      if (exitCode !== 0) {
+        // A mode reports the steps that failed as "failed: key key".
+        var m = /failed: ([a-z ]+)/.exec(setErr.text || "")
+        var what = m ? m[1].trim().split(" ").map(function(k) { return strings.t(k) }).join(", ")
+                     : strings.t(root.pendingKey)
+        root.errorText = strings.t("failed").arg(what)
+      }
       root.pendingKey = ""
       root.refresh()
     }
